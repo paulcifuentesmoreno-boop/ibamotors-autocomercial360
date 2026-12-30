@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "demo:artefacto": "node scripts/demo-artefacto.mjs",
     "lector": "node scripts/copiar-ocr.mjs",
     "predev": "npm run lector",
     "prebuild": "npm run lector",

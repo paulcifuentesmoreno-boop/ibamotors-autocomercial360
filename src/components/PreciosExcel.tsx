@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, DEMO } from '../lib/supabase'
 import type { Vehiculo } from '../lib/types'
 import { Modal, useToast } from './ui'
 import { errMsg, nombreVehiculo, usd } from '../lib/format'
@@ -28,7 +28,13 @@ export default function PreciosExcel({ vehiculos, alGuardar }: { vehiculos: Vehi
   async function descargar() {
     const { default: escribir } = await import('write-excel-file/browser')
     const filas = vehiculos.map(v => [v.id, nombreVehiculo(v), Number(v.precio) > 0 ? Number(v.precio) : null, v.precio_promocion != null ? Number(v.precio_promocion) : null, v.stock, v.publicado ? 'SI' : 'NO'].map(value => (value === null ? null : { value })))
-    await escribir([COLS.map(value => ({ value, fontWeight: 'bold' as const })), ...filas], { columns: [{ width: 38 }, { width: 48 }, { width: 14 }, { width: 18 }, { width: 10 }, { width: 18 }] }).toFile('Precios_y_stock_IBAMOTORS.xlsx')
+    const libro = escribir([COLS.map(value => ({ value, fontWeight: 'bold' as const })), ...filas], { columns: [{ width: 38 }, { width: 48 }, { width: 14 }, { width: 18 }, { width: 10 }, { width: 18 }] })
+    const nombre = 'Precios_y_stock_IBAMOTORS.xlsx'
+    if (!DEMO) return libro.toFile(nombre)
+    // En la vista previa publicada como artefacto las descargas pasan por el visor
+    const claude = (window as unknown as { claude?: { use?: (n: string) => Promise<{ save: (x: { filename: string; data: Blob }) => Promise<unknown> } | null> } }).claude
+    const visor = await claude?.use?.('downloads')
+    if (visor) await visor.save({ filename: nombre, data: await libro.toBlob() }); else await libro.toFile(nombre)
   }
   async function leer(f: File) {
     try {

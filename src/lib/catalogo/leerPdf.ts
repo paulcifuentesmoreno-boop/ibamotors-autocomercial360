@@ -4,7 +4,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import type { Worker as OcrWorker } from 'tesseract.js'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
-const LECTOR = `${import.meta.env.BASE_URL}lector/`
+const LECTOR = new URL(`${import.meta.env.BASE_URL}lector/`, document.baseURI).href
 
 /** Fragmento de texto. Coordenadas en puntos, `y` es la línea base medida desde arriba. */
 export interface Tramo { x: number; y: number; w: number; h: number; t: string; f?: string }
