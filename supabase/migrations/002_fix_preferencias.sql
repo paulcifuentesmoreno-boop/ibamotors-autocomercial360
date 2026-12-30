@@ -1,0 +1,1 @@
+-- Incluido en 001_schema.sql (registrar_solicitud tolera preferencia_contacto no-array)
