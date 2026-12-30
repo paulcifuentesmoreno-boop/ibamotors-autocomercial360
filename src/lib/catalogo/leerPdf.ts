@@ -4,6 +4,8 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import type { Worker as OcrWorker } from 'tesseract.js'
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl
+/** Solo en la demo de un archivo (scripts/demo-html.mjs): el OCR viene incrustado en la página. */
+const lectorLocal = (window as unknown as { __lectorLocal?: () => object }).__lectorLocal
 const LECTOR = new URL(`${import.meta.env.BASE_URL}lector/`, document.baseURI).href
 
 /** Fragmento de texto. Coordenadas en puntos, `y` es la línea base medida desde arriba. */
@@ -14,7 +16,7 @@ export interface Lectura { paginas: Pagina[]; portada: string; fotos: Blob[] }
 let ocr: Promise<OcrWorker> | null = null
 function obtenerOcr() {
   ocr ??= import('tesseract.js').then(async T => {
-    const w = await T.createWorker('spa', 1, { workerPath: `${LECTOR}worker.min.js`, corePath: LECTOR.replace(/\/$/, ''), langPath: LECTOR.replace(/\/$/, '') })
+    const w = await T.createWorker('spa', 1, { workerPath: `${LECTOR}worker.min.js`, corePath: LECTOR.replace(/\/$/, ''), langPath: LECTOR.replace(/\/$/, ''), ...lectorLocal?.() })
     await w.setParameters({ tessedit_pageseg_mode: T.PSM.SPARSE_TEXT, user_defined_dpi: '216' })
     return w
   }).catch(e => { ocr = null; throw e })
