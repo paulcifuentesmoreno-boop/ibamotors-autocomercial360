@@ -51,6 +51,7 @@ export default function Cotizador() {
   async function guardar() {
     const cli = cls.data?.find(c => c.id === cliente)
     if (!cli || !v) return toast('Seleccione cliente y vehículo', 'error')
+    if (!(base > 0)) return toast('Este vehículo aún no tiene precio. Ingrese el precio para cotizar.', 'error')
     if (desc > maxDesc) return toast(`Descuento máximo para su rol: ${maxDesc}%. Solicite aprobación a su supervisor.`, 'error')
     if (pago === 'credito' && calc.ent < calc.total * p.entrada_minima_pct / 100) return toast(`La entrada mínima es ${p.entrada_minima_pct}%`, 'error')
     setGuardando(true)

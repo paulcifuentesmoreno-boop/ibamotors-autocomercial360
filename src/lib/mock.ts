@@ -208,6 +208,9 @@ function registrarSolicitud(p: Row): string {
   guardar(); return o.id
 }
 
+const fotosDemo: Record<string, string> = {}
+const aDataUrl = (f: Blob) => new Promise<string>((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => ko(r.error); r.readAsDataURL(f) })
+
 export const mockSupabase = {
   from: (t: string) => new Query(t),
   rpc: (fn: string, args: Row) => ({
@@ -245,8 +248,9 @@ export const mockSupabase = {
   },
   storage: {
     from: () => ({
-      upload: async () => ({ error: { message: 'La carga de fotos se activa al conectar la base de datos' } }),
-      getPublicUrl: () => ({ data: { publicUrl: '' } }),
+      upload: async (ruta: string, f: Blob) => { fotosDemo[ruta] = `${await aDataUrl(f)}#/${ruta}`; return { error: null } },
+      getPublicUrl: (ruta: string) => ({ data: { publicUrl: fotosDemo[ruta] ?? '' } }),
+      remove: async (rutas: string[]) => { rutas.forEach(r => delete fotosDemo[r]); return { error: null } },
     }),
   },
 }

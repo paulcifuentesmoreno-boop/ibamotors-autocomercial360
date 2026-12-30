@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 
 .env
+
+# Copiado en cada build por scripts/copiar-ocr.mjs
+public/lector

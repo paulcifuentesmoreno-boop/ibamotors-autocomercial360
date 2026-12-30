@@ -4,6 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "lector": "node scripts/copiar-ocr.mjs",
+    "predev": "npm run lector",
+    "prebuild": "npm run lector",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
@@ -11,12 +14,17 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
+    "@tesseract.js-data/spa": "^1.0.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.18.7",
-    "recharts": "^3.11.1"
+    "read-excel-file": "^9.3.34",
+    "recharts": "^3.11.1",
+    "tesseract.js": "^7.0.0",
+    "write-excel-file": "^4.1.24"
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",

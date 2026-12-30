@@ -26,8 +26,13 @@ export default function Ficha() {
     ['Año', v.anio], ['Condición', v.condicion === 'usado' ? 'Usado' : 'Nuevo'], ['Kilometraje', v.kilometraje != null ? `${v.kilometraje.toLocaleString('es-EC')} km` : null],
     ['Motor', v.motor], ['Potencia', v.potencia], ['Transmisión', v.transmision], ['Tracción', v.traccion], ['Combustible', v.combustible],
     ['Pasajeros', v.pasajeros], ['Capacidad de carga', v.capacidad_carga], ['Color', v.color],
-    ...Object.entries(v.ficha_tecnica || {}),
   ]
+  // Los datos importados del catálogo vienen como "Sección · Dato" y se muestran agrupados
+  const secciones: Record<string, [string, string][]> = {}
+  for (const [k, val] of Object.entries(v.ficha_tecnica || {}).sort(([a], [b]) => a.localeCompare(b, 'es'))) {
+    const i = k.indexOf(' · ')
+    if (i > 0) (secciones[k.slice(0, i)] ??= []).push([k.slice(i + 3), val]); else specs.push([k, val])
+  }
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
       <Link to="/catalogo" className="text-sm text-gray-500 hover:text-ink">← Catálogo</Link>
@@ -39,16 +44,18 @@ export default function Ficha() {
           </div>
           {v.imagenes?.length > 1 && <div className="mt-2 flex gap-2 overflow-x-auto">{v.imagenes.map((u, i) => <button key={u} onClick={() => setImg(i)} className={`h-16 w-24 shrink-0 overflow-hidden rounded-lg border-2 ${i === img ? 'border-navy' : 'border-transparent'}`}><img src={u} alt="" className="h-full w-full object-cover" /></button>)}</div>}
           {v.descripcion && <p className="mt-6 whitespace-pre-line text-gray-700">{v.descripcion}</p>}
-          {v.beneficios?.length > 0 && (<div className="mt-6"><h2 className="mb-2 text-lg font-semibold">Beneficios</h2><ul className="grid gap-2 sm:grid-cols-2">{v.beneficios.map(b => <li key={b} className="flex gap-2 text-sm"><span className="text-navy">✓</span>{b}</li>)}</ul></div>)}
+          {v.beneficios?.length > 0 && (<div className="mt-6"><h2 className="mb-2 text-lg font-semibold">Equipamiento y beneficios</h2><ul className="grid gap-2 sm:grid-cols-2">{v.beneficios.map(b => <li key={b} className="flex gap-2 text-sm"><span className="text-navy">✓</span>{b}</li>)}</ul></div>)}
           <h2 className="mb-2 mt-8 text-lg font-semibold">Ficha técnica</h2>
-          <div className="card divide-y">{specs.filter(([, val]) => val != null && val !== '').map(([k, val]) => <div key={k} className="flex justify-between px-4 py-2 text-sm"><span className="text-gray-500">{k}</span><span className="font-medium">{val}</span></div>)}</div>
+          <div className="card divide-y">{specs.filter(([, val]) => val != null && val !== '').map(([k, val]) => <div key={k} className="flex justify-between px-4 py-2 text-sm"><span className="text-gray-500">{k}</span><span className="text-right font-medium">{val}</span></div>)}</div>
+          {Object.entries(secciones).map(([s, filas]) => <div key={s}><h3 className="mb-2 mt-5 text-sm font-semibold uppercase tracking-wide text-gray-600">{s}</h3>
+            <div className="card divide-y">{filas.map(([k, val]) => <div key={k} className="flex justify-between gap-6 px-4 py-2 text-sm"><span className="text-gray-500">{k}</span><span className="text-right font-medium">{val}</span></div>)}</div></div>)}
         </div>
         <div className="lg:col-span-2">
           <div className="card sticky top-20 p-5">
             <div className="text-sm text-gray-500">{v.modelos?.marcas?.nombre} · {v.modelos?.categoria?.toUpperCase()}</div>
             <h1 className="text-2xl font-bold">{v.modelos?.nombre} {v.version}</h1>
             <div className="mt-3 flex items-end gap-3">
-              <div className="text-3xl font-extrabold text-navy">{usd(precio)}</div>
+              <div className="text-3xl font-extrabold text-navy">{Number(precio) > 0 ? usd(precio) : 'Precio por confirmar'}</div>
               {v.precio_promocion && <div className="pb-1 text-gray-400 line-through">{usd(v.precio)}</div>}
             </div>
             <div className="mt-2 flex items-center gap-2 text-sm"><span className={`badge ${d.color}`}>{d.nombre}</span>{v.sucursales && <span className="text-gray-500">en {v.sucursales.nombre}, {v.sucursales.ciudad}</span>}</div>
@@ -56,13 +63,13 @@ export default function Ficha() {
               <button className="btn-primary" onClick={() => setModal('cotizacion')}>Solicitar cotización</button>
               <div className="grid grid-cols-2 gap-2"><button className="btn-outline" onClick={() => setModal('prueba_manejo')}>Prueba de manejo</button><button className="btn-outline" onClick={() => setModal('visita')}>Agendar visita</button></div>
               <a className={`btn bg-[#25D366] text-white hover:opacity-90 ${p.whatsapp_comercial || v.sucursales?.whatsapp ? '' : 'pointer-events-none opacity-40'}`} target="_blank" rel="noreferrer"
-                href={waLink(v.sucursales?.whatsapp || p.whatsapp_comercial, `Hola, me interesa el ${nombreVehiculo(v)} (${usd(precio)}). ${location.href}`)}>WhatsApp</a>
+                href={waLink(v.sucursales?.whatsapp || p.whatsapp_comercial, `Hola, me interesa el ${nombreVehiculo(v)}${Number(precio) > 0 ? ` (${usd(precio)})` : ''}. ${location.href}`)}>WhatsApp</a>
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <button className="btn-outline" onClick={() => fav.toggle(v.id)}>{fav.tiene(v.id) ? '♥ En favoritos' : '♡ Favorito'}</button>
                 <button className="btn-outline" onClick={() => cmp.toggle(v.id)}>{cmp.tiene(v.id) ? '✓ Comparando' : '⇄ Comparar'}</button>
               </div>
             </div>
-            <div className="mt-6 border-t pt-4"><h3 className="mb-2 font-semibold">Opciones de financiamiento</h3><SimuladorBox precio={precio} compacto onSolicitar={() => setModal('credito')} /></div>
+            {Number(precio) > 0 && <div className="mt-6 border-t pt-4"><h3 className="mb-2 font-semibold">Opciones de financiamiento</h3><SimuladorBox precio={precio} compacto onSolicitar={() => setModal('credito')} /></div>}
           </div>
         </div>
       </div>
