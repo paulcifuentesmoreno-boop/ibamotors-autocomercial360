@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { Session } from '@supabase/supabase-js'
 import { supabase, supabaseConfigurado } from './supabase'
 import type { Perfil, Rol } from './types'
+import { limpiarHojasLocales } from './hojas'
 
 interface Ctx { session: Session | null; perfil: Perfil | null; cargando: boolean; esStaff: boolean; tiene: (...r: Rol[]) => boolean; salir: () => Promise<void>; recargar: () => Promise<void> }
 const AuthCtx = createContext<Ctx>(null as unknown as Ctx)
@@ -26,8 +27,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value: Ctx = {
     session, perfil, cargando,
     esStaff: !!rol && rol !== 'cliente',
-    tiene: (...r) => !!rol && r.includes(rol),
-    salir: async () => { await supabase.auth.signOut(); setPerfil(null) },
+    tiene: (...r) => !!rol && (r.includes(rol) || r.some(x => perfil?.roles_extra?.includes(x))),
+    salir: async () => { await supabase.auth.signOut(); limpiarHojasLocales(); setPerfil(null) },
     recargar: () => cargarPerfil(session?.user.id),
   }
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>

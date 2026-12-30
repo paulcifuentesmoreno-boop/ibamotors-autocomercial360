@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { supabase } from '../../lib/supabase'
+import { supabase, DEMO } from '../../lib/supabase'
 import { useQuery, VEH_SELECT, PARAMS_DEFECTO } from '../../lib/data'
 import type { Marca, Modelo, Parametros, Perfil, Rol, Sucursal, Vehiculo } from '../../lib/types'
 import { DISPONIBILIDAD } from '../../lib/types'
@@ -168,6 +168,7 @@ function Usuarios() {
   const vacio = { nombre: '', usuario: '', email: '', rol: 'asesor' as Rol, sucursal_id: sucs[0]?.id ?? '', supervisor_id: '' }
   const [f, setF] = useState(vacio)
   async function restablecer(p: Perfil) {
+    if (!DEMO) return toast('Por ahora los usuarios nuevos y los restablecimientos de contraseña los hace soporte técnico', 'error')
     const clave = generarClave()
     const { error } = await supabase.from('perfiles').update({ clave_hash: await hashClave(clave), debe_cambiar: true, bloqueado: false, intentos: 0 } as Partial<Perfil>).eq('id', p.id)
     if (error) return toast(errMsg(error), 'error')
@@ -175,6 +176,7 @@ function Usuarios() {
   }
   async function crear(e: FormEvent) {
     e.preventDefault()
+    if (!DEMO) return toast('Por ahora los usuarios nuevos y los restablecimientos de contraseña los hace soporte técnico', 'error')
     const usuario = f.usuario.trim().toLowerCase()
     if (!/^[a-z0-9._-]{4,30}$/.test(usuario)) return toast('Usuario: 4 a 30 letras minúsculas, números, punto o guion', 'error')
     if ((q.data ?? []).some(p => (p.usuario ?? '').toLowerCase() === usuario)) return toast('Ese usuario ya existe', 'error')

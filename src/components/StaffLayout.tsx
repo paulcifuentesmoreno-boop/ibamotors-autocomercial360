@@ -32,7 +32,7 @@ export default function StaffLayout() {
     </div>
   )
   const inicio = perfil && INICIO[perfil.rol]
-  if (inicio && !NAV.some(n => n.to === loc.pathname && n.roles?.includes(perfil!.rol)) && !loc.pathname.startsWith('/crm/expediente/')) return <Navigate to={inicio} replace />
+  if (inicio && !NAV.some(n => n.to === loc.pathname && n.roles && tiene(...n.roles)) && !loc.pathname.startsWith('/crm/expediente/')) return <Navigate to={inicio} replace />
   const items = NAV.filter(n => !n.roles || tiene(...n.roles))
   return (
     <div className="flex min-h-screen bg-gray-50">
@@ -47,7 +47,7 @@ export default function StaffLayout() {
         </nav>
         <div className="absolute bottom-0 w-full border-t border-white/10 p-4 text-xs">
           <div className="font-medium text-white">{perfil?.nombre || perfil?.email}</div>
-          <div>{perfil && ROL_NOMBRE[perfil.rol]}</div>
+          <div>{perfil && [perfil.rol, ...(perfil.roles_extra ?? [])].map(r => ROL_NOMBRE[r]).join(' + ')}</div>
           <div className="mt-2 flex gap-3"><button onClick={() => setClave(true)} className="text-gray-400 hover:text-white">Cambiar contraseña</button><button onClick={salir} className="text-gray-400 hover:text-white">Cerrar sesión</button></div>
         </div>
       </aside>

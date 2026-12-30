@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useQuery } from '../../lib/data'
+import { sincronizarHojas } from '../../lib/hojas'
 import type { Oportunidad } from '../../lib/types'
 import { OP_SELECT } from './Prospectos'
 import { EtapaBadge } from '../../components/crm'
@@ -15,7 +16,7 @@ const CIERRE = ['negociacion', 'financiamiento', 'reservado', 'ganado']
 /** Formato Generador: lista de expedientes de venta (reemplaza el Excel "FORMATO GENERADOR IBAMOTORS"). */
 export default function Generador() {
   const nav = useNavigate()
-  const q = useQuery<Oportunidad[]>(() => supabase.from('oportunidades').select(OP_SELECT).order('updated_at', { ascending: false }))
+  const q = useQuery<Oportunidad[]>(() => sincronizarHojas().then(() => supabase.from('oportunidades').select(OP_SELECT).order('updated_at', { ascending: false })))
   const [filtro, setFiltro] = useState<'todos' | 'proceso' | 'listos' | 'sin'>('todos')
   const [buscar, setBuscar] = useState('')
   const [nuevo, setNuevo] = useState(false)

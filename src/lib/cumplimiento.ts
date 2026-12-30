@@ -1,4 +1,5 @@
 import { calculos, num, claveExp, leerExp, type Exp } from './expediente'
+import { enviarHoja } from './hojas'
 import { usd } from './format'
 import { datosConocidos, derivar, expedientesPrevios } from './autollenado'
 import type { Cotizacion, Oportunidad, Perfil } from './types'
@@ -36,6 +37,7 @@ export const CUMP_TXT: Record<EstadoCump, { t: string; c: string }> = {
 export function guardarExp(opId: string, cambios: Exp): Exp {
   const d = { ...(leerExp(opId) ?? {}), ...cambios, _actualizado: new Date().toISOString() }
   localStorage.setItem(claveExp(opId), JSON.stringify(d))
+  enviarHoja(opId, { ...cambios, _actualizado: d._actualizado })
   return d
 }
 

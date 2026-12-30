@@ -4,7 +4,7 @@ export type Etapa = 'nuevo' | 'contactado' | 'interesado' | 'cotizado' | 'negoci
 export type MotivoPerdida = 'precio' | 'financiamiento' | 'disponibilidad' | 'competencia' | 'decision_personal' | 'otro'
 
 export interface Perfil { id: string; nombre: string; email: string | null; telefono: string | null; rol: Rol; sucursal_id: string | null; supervisor_id: string | null; activo: boolean; meta_mensual: number | null
-  usuario?: string | null; debe_cambiar?: boolean; ultimo_acceso?: string | null; bloqueado?: boolean; clave_hash?: string | null }
+  usuario?: string | null; roles_extra?: Rol[]; debe_cambiar?: boolean; ultimo_acceso?: string | null; bloqueado?: boolean; clave_hash?: string | null }
 export interface Sucursal { id: string; nombre: string; ciudad: string; direccion: string | null; telefono: string | null; whatsapp: string | null; activa: boolean }
 export interface Marca { id: string; nombre: string; logo_url: string | null; activa: boolean }
 export interface Modelo { id: string; marca_id: string; nombre: string; categoria: Categoria; marcas?: Marca }

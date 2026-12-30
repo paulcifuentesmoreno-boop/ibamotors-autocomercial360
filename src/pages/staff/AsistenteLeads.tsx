@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase } from '../../lib/supabase'
+import { supabase, DEMO } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { useToast } from '../../components/ui'
 import { errMsg } from '../../lib/format'
@@ -52,7 +52,14 @@ export default function AsistenteLeads() {
   const { tiene } = useAuth()
   const toast = useToast()
   const [tab, setTab] = useState<'chat' | 'prompt'>('chat')
-  const [prompt, setPrompt] = useState(() => localStorage.getItem(CLAVE_PROMPT) ?? PROMPT_LEADS)
+  const [prompt, setPrompt] = useState(() => (DEMO && localStorage.getItem(CLAVE_PROMPT)) || PROMPT_LEADS)
+  useEffect(() => { if (!DEMO) supabase.from('configuracion').select('valor').eq('clave', CLAVE_PROMPT).maybeSingle().then(({ data }) => { if (data?.valor) setPrompt(data.valor) }) }, [])
+  async function guardarPrompt(valor: string | null) {
+    if (DEMO) { if (valor === null) localStorage.removeItem(CLAVE_PROMPT); else localStorage.setItem(CLAVE_PROMPT, valor); return null }
+    const r = valor === null ? await supabase.from('configuracion').delete().eq('clave', CLAVE_PROMPT)
+      : await supabase.from('configuracion').upsert({ clave: CLAVE_PROMPT, valor, updated_at: new Date().toISOString() })
+    return r.error ? errMsg(r.error) : null
+  }
   const [msgs, setMsgs] = useState<Msg[]>([{ de: 'asesor', t: SALUDO }])
   const [txt, setTxt] = useState('')
   const [paso, setPaso] = useState(0)
@@ -151,8 +158,8 @@ export default function AsistenteLeads() {
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Prompt de generación de leads</h2>
           <div className="flex gap-2">
             <button className="btn-outline !py-1 text-xs" onClick={() => { navigator.clipboard?.writeText(prompt); toast('Prompt copiado') }}>Copiar</button>
-            {editaPrompt && <><button className="btn-outline !py-1 text-xs" onClick={() => { setPrompt(PROMPT_LEADS); localStorage.removeItem(CLAVE_PROMPT); toast('Prompt original restaurado') }}>Restaurar original</button>
-              <button className="btn-primary !py-1 text-xs" onClick={() => { localStorage.setItem(CLAVE_PROMPT, prompt); toast('Prompt guardado') }}>Guardar</button></>}
+            {editaPrompt && <><button className="btn-outline !py-1 text-xs" onClick={async () => { setPrompt(PROMPT_LEADS); const e = await guardarPrompt(null); toast(e ?? 'Prompt original restaurado', e ? 'error' : undefined) }}>Restaurar original</button>
+              <button className="btn-primary !py-1 text-xs" onClick={async () => { const e = await guardarPrompt(prompt); toast(e ?? 'Prompt guardado', e ? 'error' : undefined) }}>Guardar</button></>}
           </div></div>
         <p className="text-xs text-gray-500">{editaPrompt ? 'Puede ajustar el guion; el asistente usa este texto en cada conversación.' : 'Solo administrador, gerente o jefe de agencia pueden editarlo.'} El sistema agrega una instrucción técnica para leer el resumen final y registrarlo en el CRM.</p>
         <textarea className="input min-h-[520px] font-mono text-xs" readOnly={!editaPrompt} value={prompt} onChange={e => setPrompt(e.target.value)} />

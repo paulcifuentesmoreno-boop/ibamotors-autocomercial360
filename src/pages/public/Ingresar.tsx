@@ -18,7 +18,9 @@ export default function Ingresar() {
   if (session && esStaff) return <Navigate to="/crm" replace />
   async function enviar(e: FormEvent) {
     e.preventDefault(); setCargando(true)
-    const r = await supabase.auth.signInWithPassword({ email: usuario.trim(), password: pass })
+    let email = usuario.trim()
+    if (!DEMO && !email.includes('@')) { const c = await supabase.rpc('correo_de_usuario', { u: email }); email = (c.data as string | null) || email + '@usuario.invalido' }
+    const r = await supabase.auth.signInWithPassword({ email, password: pass })
     setCargando(false)
     if (r.error) { setPass(''); return toast(errMsg(r.error), 'error') }
   }

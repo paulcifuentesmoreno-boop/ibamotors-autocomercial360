@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useQuery } from '../../lib/data'
+import { sincronizarHojas } from '../../lib/hojas'
 import type { Cotizacion, Oportunidad, Perfil } from '../../lib/types'
 import { OP_SELECT } from './Prospectos'
 import { Cargando, Kpi, Modal, useToast } from '../../components/ui'
@@ -17,7 +18,7 @@ const resumen = (d: Exp) => { const c = calculos(d), pg = pagos(d).reduce((s, p)
 export default function Facturacion() {
   const { perfil, tiene } = useAuth()
   const toast = useToast()
-  const q = useQuery<Oportunidad[]>(() => supabase.from('oportunidades').select(OP_SELECT).in('etapa', ['negociacion', 'financiamiento', 'reservado', 'ganado']))
+  const q = useQuery<Oportunidad[]>(() => sincronizarHojas().then(() => supabase.from('oportunidades').select(OP_SELECT).in('etapa', ['negociacion', 'financiamiento', 'reservado', 'ganado'])))
   const cots = useQuery<Cotizacion[]>(() => supabase.from('cotizaciones').select('*'))
   const perf = useQuery<Perfil[]>(() => supabase.from('perfiles').select('*'))
   const [ver, setVer] = useState(0)

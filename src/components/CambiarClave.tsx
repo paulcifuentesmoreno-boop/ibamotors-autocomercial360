@@ -17,6 +17,7 @@ export default function CambiarClave({ abierto, onClose, obligatorio }: { abiert
     if (a !== b) return toast('Las contraseñas no coinciden', 'error')
     const { error } = await supabase.auth.updateUser({ password: a })
     if (error) return toast(errMsg(error), 'error')
+    if (perfil?.debe_cambiar) await supabase.from('perfiles').update({ debe_cambiar: false }).eq('id', perfil.id)
     setA(''); setB(''); await recargar(); toast('Contraseña actualizada'); onClose()
   }
   return <Modal abierto={abierto} onClose={obligatorio ? () => {} : onClose} titulo={obligatorio ? 'Cree su contraseña' : 'Cambiar contraseña'}>

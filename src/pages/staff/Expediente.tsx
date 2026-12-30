@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase, DEMO } from '../../lib/supabase'
 import { useQuery } from '../../lib/data'
+import { sincronizarHojas, autoguardarHoja, enviarHoja } from '../../lib/hojas'
 import type { Cotizacion, Etapa, Oportunidad } from '../../lib/types'
 import { ETAPAS } from '../../lib/types'
 import { EtapaBadge, useCambioEtapa } from '../../components/crm'
@@ -45,7 +46,7 @@ export default function Expediente() {
   const { id } = useParams()
   const { perfil } = useAuth()
   const toast = useToast()
-  const op = useQuery<Oportunidad>(() => supabase.from('oportunidades').select(OP_SELECT).eq('id', id!).single(), [id])
+  const op = useQuery<Oportunidad>(() => sincronizarHojas().then(() => supabase.from('oportunidades').select(OP_SELECT).eq('id', id!).single()), [id])
   const [d, setD] = useState<Exp | null>(null)
   const [pasoId, setPasoId] = useState('venta')
   const [sel, setSel] = useState<string[]>([])
@@ -62,7 +63,7 @@ export default function Expediente() {
     x = combinar(x, derivar(x))
     setD(x)
   }, [op.data, d, id, cots.cargando, cots.data, perfiles.cargando, perfiles.data, ventas.cargando, ventas.data])
-  useEffect(() => { if (d) localStorage.setItem(clave(id!), JSON.stringify(d)) }, [d, id])
+  useEffect(() => { if (d) { localStorage.setItem(clave(id!), JSON.stringify(d)); autoguardarHoja(id!, d) } }, [d, id])
   const secciones = useMemo(() => d ? SECCIONES.filter(s => !s.si || s.si(d)) : [], [d])
   if (op.cargando || !d) return <Cargando />
   if (!op.data) return <div>Oportunidad no encontrada o sin permiso.</div>
@@ -134,7 +135,7 @@ export default function Expediente() {
         <span className={`badge ${CUMP_TXT[estadoCump(d)].c}`}>{CUMP_TXT[estadoCump(d)].t}</span>
         <span className={`badge ${estadoFact(d) === 'facturado' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-700'}`}>{estadoFact(d) === 'facturado' ? `Facturado ${d.n_factura ?? ''}` : 'Sin facturar'}</span>
         {estadoCump(d) === 'observado' && <><span><b>Observación:</b> {d._cump_obs}</span>
-          <button className="ml-auto text-xs font-semibold underline" onClick={() => { setD({ ...d, _cump_estado: 'pendiente', _cump_obs: '' }); toast('Reenviado a Cumplimiento para revisión') }}>Ya corregí: reenviar a Cumplimiento</button></>}
+          <button className="ml-auto text-xs font-semibold underline" onClick={() => { setD({ ...d, _cump_estado: 'pendiente', _cump_obs: '' }); enviarHoja(id!, { _cump_estado: 'pendiente', _cump_obs: '' }); toast('Reenviado a Cumplimiento para revisión') }}>Ya corregí: reenviar a Cumplimiento</button></>}
         {estadoCump(d) === 'pendiente' && <span className="text-xs">Flujo: asesor completa la hoja → Cumplimiento revisa → Facturación factura → entrega.</span>}
       </div>
 
