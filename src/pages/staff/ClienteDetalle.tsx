@@ -9,6 +9,8 @@ import { Cargando, useToast, Modal } from '../../components/ui'
 import { usd, fecha, fechaHora, nombreVehiculo, waLink, errMsg } from '../../lib/format'
 import { useAuth } from '../../lib/auth'
 import { OP_SELECT } from './Prospectos'
+import CampoIdentificacion from '../../components/CampoIdentificacion'
+import { errorId } from '../../lib/validate'
 import Ubicacion from '../../components/Ubicacion'
 import { CAMPOS_UBIC, direccionCorta, textoUbic, titulo, type Ubic } from '../../lib/dpa'
 import { NuevaActividad } from './Agenda'
@@ -105,14 +107,18 @@ export default function ClienteDetalle() {
 function EditarCliente({ c, abierto, onClose, onOk }: { c: Cliente; abierto: boolean; onClose: () => void; onOk: () => void }) {
   const toast = useToast()
   const [f, setF] = useState(c)
-  const campos: [keyof Cliente, string][] = [['nombres', 'Nombres'], ['apellidos', 'Apellidos'], ['identificacion', 'Identificación'], ['telefono', 'Teléfono'], ['email', 'Correo'], ['presupuesto', 'Presupuesto'], ['plazo_compra', 'Plazo de compra']]
+  const [pas, setPas] = useState(/[a-z]/i.test(c.identificacion ?? ''))
+  const campos: [keyof Cliente, string][] = [['nombres', 'Nombres'], ['apellidos', 'Apellidos'], ['telefono', 'Teléfono'], ['email', 'Correo'], ['presupuesto', 'Presupuesto'], ['plazo_compra', 'Plazo de compra']]
   return <Modal abierto={abierto} onClose={onClose} titulo="Editar cliente" ancho="max-w-2xl">
     <form className="grid gap-3 sm:grid-cols-2" onSubmit={async e => {
       e.preventDefault()
+      const malId = (f.identificacion ?? '') !== (c.identificacion ?? '') && errorId(f.identificacion, { pasaporte: pas })
+      if (malId) return toast(`Cédula / RUC: ${malId}`, 'error')
       const { error } = await supabase.from('clientes').update({ nombres: f.nombres, apellidos: f.apellidos, identificacion: f.identificacion || null, telefono: f.telefono, email: f.email || null, ciudad: f.canton ? titulo(f.canton) : f.ciudad, ...Object.fromEntries(CAMPOS_UBIC.map(k => [k, f[k] || null])), presupuesto: f.presupuesto || null, plazo_compra: f.plazo_compra, forma_pago: f.forma_pago || null, acepta_marketing: f.acepta_marketing }).eq('id', c.id)
       if (error) return toast(errMsg(error), 'error'); toast('Cliente actualizado'); onClose(); onOk()
     }}>
       {campos.map(([k, l]) => <div key={k}><label className="label">{l}</label><input className="input" value={String(f[k] ?? '')} onChange={e => setF({ ...f, [k]: e.target.value })} /></div>)}
+      <div><label className="label" htmlFor="cli-id">Cédula / RUC</label><CampoIdentificacion id="cli-id" value={f.identificacion ?? ''} onChange={v => setF({ ...f, identificacion: v })} pasaporte={pas} onPasaporte={setPas} /></div>
       <div><label className="label">Forma de pago</label><select className="input" value={f.forma_pago ?? ''} onChange={e => setF({ ...f, forma_pago: e.target.value })}><option value="">—</option><option value="contado">Contado</option><option value="credito">Crédito</option></select></div>
       <div className="sm:col-span-2"><div className="mb-1 text-sm font-semibold">Ubicación del domicilio</div><Ubicacion v={f as Ubic} onChange={u => setF({ ...f, ...u })} req /></div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.acepta_marketing} onChange={e => setF({ ...f, acepta_marketing: e.target.checked })} />Acepta campañas</label>

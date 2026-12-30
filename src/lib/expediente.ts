@@ -5,14 +5,14 @@ import { usd2 } from './format'
 
 /** Expediente de venta: reemplaza la hoja INFORMACION del "FORMATO GENERADOR IBAMOTORS 2026". */
 export type Exp = Record<string, string>
-type Tipo = 'texto' | 'numero' | 'select' | 'fecha' | 'area' | 'ubicacion' | 'oculto'
+type Tipo = 'texto' | 'numero' | 'select' | 'fecha' | 'area' | 'ubicacion' | 'oculto' | 'id' | 'cedula'
 export interface Campo { k: string; l: string; tipo?: Tipo; op?: string[]; req?: boolean; ancho?: 2 }
 export interface Seccion { id: string; titulo: string; campos: Campo[]; si?: (d: Exp) => boolean }
 
 const SN = ['NO', 'SI']
 export const SECCIONES: Seccion[] = [
   { id: 'venta', titulo: '1. Venta y pago', campos: [
-    { k: 'asesor', l: 'Asesor', req: true }, { k: 'asesor_ci', l: 'CI asesor' }, { k: 'jefe_agencia', l: 'Jefe de agencia', req: true },
+    { k: 'asesor', l: 'Asesor', req: true }, { k: 'asesor_ci', l: 'CI asesor', tipo: 'cedula' }, { k: 'jefe_agencia', l: 'Jefe de agencia', req: true },
     { k: 'agencia', l: 'Agencia', req: true }, { k: 'linea', l: 'Línea', tipo: 'select', op: ['LIVIANOS', 'CAMIONES', 'PESADOS SERIE 100', 'PESADOS SERIE T5G / T7H / C7H'], req: true },
     { k: 'canal', l: 'Canal', tipo: 'select', op: ['SHOWROOM', 'LLAMADA', 'WEB', 'WHATSAPP', 'REDES SOCIALES', 'REFERIDO', 'FERIA'] },
     { k: 'prueba_manejo', l: 'Prueba de manejo', tipo: 'select', op: SN },
@@ -35,7 +35,7 @@ export const SECCIONES: Seccion[] = [
   ] },
   { id: 'cliente', titulo: '3. Cliente (deudor)', campos: [
     { k: 'tipo_persona', l: 'Tipo de persona', tipo: 'select', op: ['NATURAL', 'JURIDICA'], req: true },
-    { k: 'cedula', l: 'Cédula / RUC', req: true }, { k: 'nombres', l: 'Nombres / razón social', req: true }, { k: 'apellidos', l: 'Apellidos / nombre comercial' },
+    { k: 'cedula', l: 'Cédula / RUC', tipo: 'id', req: true }, { k: 'nombres', l: 'Nombres / razón social', req: true }, { k: 'apellidos', l: 'Apellidos / nombre comercial' },
     { k: 'estado_civil', l: 'Estado civil', tipo: 'select', op: ['SOLTERO/A', 'CASADO/A', 'DIVORCIADO/A', 'VIUDO/A', 'UNIÓN DE HECHO'] }, { k: 'cargas', l: 'N.º de cargas', tipo: 'numero' },
     { k: 'email', l: 'Correo electrónico', req: true }, { k: 'sexo', l: 'Sexo', tipo: 'select', op: ['FEMENINO', 'MASCULINO'] }, { k: 'nacionalidad', l: 'Nacionalidad' },
     { k: 'profesion', l: 'Profesión' }, { k: 'ocupacion', l: 'Ocupación' }, { k: 'instruccion', l: 'Instrucción', tipo: 'select', op: ['PRIMARIA', 'SECUNDARIA', 'SUPERIOR'] },
@@ -52,10 +52,10 @@ export const SECCIONES: Seccion[] = [
     { k: 'banco', l: 'Banco' }, { k: 'tipo_cuenta', l: 'Tipo de cuenta', tipo: 'select', op: ['AHORROS', 'CORRIENTE'] },
   ] },
   { id: 'conyuge', titulo: '5. Cónyuge', si: d => /CASADO|UNIÓN/.test(d.estado_civil ?? ''), campos: [
-    { k: 'cy_cedula', l: 'Cédula' }, { k: 'cy_nombres', l: 'Nombres' }, { k: 'cy_apellidos', l: 'Apellidos' },
+    { k: 'cy_cedula', l: 'Cédula', tipo: 'cedula' }, { k: 'cy_nombres', l: 'Nombres' }, { k: 'cy_apellidos', l: 'Apellidos' },
   ] },
   { id: 'replegal', titulo: '5. Representante legal y accionistas', si: d => d.tipo_persona === 'JURIDICA', campos: [
-    { k: 'rl_cedula', l: 'Cédula representante', req: true }, { k: 'rl_nombres', l: 'Nombres', req: true }, { k: 'rl_apellidos', l: 'Apellidos', req: true },
+    { k: 'rl_cedula', l: 'Cédula representante', tipo: 'cedula', req: true }, { k: 'rl_nombres', l: 'Nombres', req: true }, { k: 'rl_apellidos', l: 'Apellidos', req: true },
     { k: 'rl_email', l: 'Correo' }, { k: 'rl_celular', l: 'Celular' }, { k: 'rl_nacionalidad', l: 'Nacionalidad' },
     { k: 'accionistas', l: 'Accionistas (nombre · CI · nacionalidad · cargo; uno por línea)', tipo: 'area', ancho: 2 },
   ] },
@@ -68,7 +68,7 @@ export const SECCIONES: Seccion[] = [
     { k: 'us_km', l: 'Kilometraje' }, { k: 'us_banco_prenda', l: 'Banco de la prenda' }, { k: 'us_avaluo', l: 'Avalúo', tipo: 'numero' }, { k: 'us_deuda', l: 'Deuda', tipo: 'numero' },
   ] },
   { id: 'salida', titulo: '8. Entrega y salida', campos: [
-    { k: 'chofer', l: 'Chofer que retira' }, { k: 'chofer_ci', l: 'Cédula chofer' }, { k: 'destino', l: 'Lugar al que se dirige' }, { k: 'carroceria', l: 'Carrocería' },
+    { k: 'chofer', l: 'Chofer que retira' }, { k: 'chofer_ci', l: 'Cédula chofer', tipo: 'cedula' }, { k: 'destino', l: 'Lugar al que se dirige' }, { k: 'carroceria', l: 'Carrocería' },
     { k: 'fecha_entrega', l: 'Fecha de entrega', tipo: 'fecha' },
     { k: 'dev_monto', l: 'Devolución: monto', tipo: 'numero' }, { k: 'dev_motivo', l: 'Devolución: motivo', ancho: 2 },
   ] },
@@ -207,6 +207,8 @@ export const EXP_SIMULADOS: Record<string, Exp> = {
   },
 }
 export function leerExp(opId: string): Exp | null { try { const x = localStorage.getItem(claveExp(opId)); return x ? JSON.parse(x) : EXP_SIMULADOS[opId] ? { ...EXP_SIMULADOS[opId] } : null } catch { return null } }
+/** El documento de ese campo es un pasaporte (el del cliente se marca en "Se factura con"). */
+export const esPasaporte = (d: Exp, k: string) => k === 'cedula' ? d.factura_con === 'PASAPORTE' : d[`${k}_pas`] === 'SI'
 export const aplicables = (d: Exp) => DOCUMENTOS.filter(x => !x.si || x.si(d))
 
 let iconoData: string | null = null

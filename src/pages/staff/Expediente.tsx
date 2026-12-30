@@ -7,18 +7,19 @@ import type { Cotizacion, Etapa, Oportunidad } from '../../lib/types'
 import { ETAPAS } from '../../lib/types'
 import { EtapaBadge, useCambioEtapa } from '../../components/crm'
 import { NuevaActividad } from './Agenda'
-import { datosConocidos, derivar, expedientesPrevios, type Fuentes } from '../../lib/autollenado'
+import { datosConocidos, derivar, expedientesPrevios, soltarDerivados, type Fuentes } from '../../lib/autollenado'
 import type { Perfil } from '../../lib/types'
 import { OP_SELECT } from './Prospectos'
 import { Cargando, useToast } from '../../components/ui'
 import { entregarPDF } from '../../components/PdfVisor'
-import { validarIdentificacion, validarEmail } from '../../lib/validate'
+import CampoIdentificacion from '../../components/CampoIdentificacion'
+import { errorId, validarEmail } from '../../lib/validate'
 import { usd2 } from '../../lib/format'
 import { useAuth } from '../../lib/auth'
 import Ubicacion from '../../components/Ubicacion'
 import type { Ubic } from '../../lib/dpa'
 import { CUMP_TXT, estadoCump, estadoFact } from '../../lib/cumplimiento'
-import { SECCIONES, DOCUMENTOS, calculos, faltantes, aplicables, expedientePDF, type Exp, type Documento, claveExp as clave, leerExp as leer } from '../../lib/expediente'
+import { SECCIONES, DOCUMENTOS, calculos, faltantes, aplicables, esPasaporte, expedientePDF, type Exp, type Documento, claveExp as clave, leerExp as leer } from '../../lib/expediente'
 
 const EJEMPLO: Exp = {
   asesor_ci: '1700000001', jefe_agencia: 'JEFE DE AGENCIA (EJEMPLO)', canal: 'SHOWROOM', prueba_manejo: 'SI', entrada: '30000', forma_pago: 'CREDITO', financiera: 'BANCO (EJEMPLO)', plazo: '36 MESES', leyenda_financiera: 'ENDOSADO',
@@ -70,7 +71,7 @@ export default function Expediente() {
   const o = op.data
   const fuentes = leerFuentes(d)
   const setVarios = (u: Exp) => { const f = { ...fuentes }; for (const k of Object.keys(u)) delete f[k]; const x = { ...d, ...u, _auto: JSON.stringify(f), _actualizado: new Date().toISOString() }; setD(combinar(x, derivar(x))) }
-  const set = (k: string, v: string) => { const f = { ...fuentes }; delete f[k]; const x = { ...d, [k]: v, _auto: JSON.stringify(f), _actualizado: new Date().toISOString() }; setD(combinar(x, derivar(x))) }
+  const set = (k: string, v: string) => { const f = { ...fuentes }; delete f[k]; const x = { ...soltarDerivados(d, fuentes, k), [k]: v, _auto: JSON.stringify(f), _actualizado: new Date().toISOString() }; setD(combinar(x, derivar(x))) }
   const nAuto = Object.keys(fuentes).filter(k => String(d[k] ?? '').trim()).length
   const origenes = [...new Set(Object.values(fuentes))]
   const cot = cots.data?.find(q => q.estado === 'aceptada') ?? cots.data?.[0]
@@ -83,15 +84,18 @@ export default function Expediente() {
   const esDocs = paso === secciones.length
   const sec = secciones[paso]
   const errores: Record<string, string> = {}
-  if (d.cedula && !validarIdentificacion(d.cedula)) errores.cedula = 'Cédula o RUC no válido'
-  if (d.rl_cedula && !validarIdentificacion(d.rl_cedula)) errores.rl_cedula = 'Cédula no válida'
+  for (const f of secciones.flatMap(s => s.campos)) if (f.tipo === 'id' || f.tipo === 'cedula') {
+    const e = errorId(d[f.k], { pasaporte: esPasaporte(d, f.k), soloCedula: f.tipo === 'cedula' })
+    if (e) errores[f.k] = e
+  }
+  if (!errores.cedula && d.tipo_persona === 'JURIDICA' && d.cedula?.length === 10) errores.cedula = 'Una persona jurídica se registra con RUC (13 dígitos)'
   if (d.email && !validarEmail(d.email)) errores.email = 'Correo no válido'
   if (d.chasis && d.chasis.length !== 17) errores.chasis = 'El VIN debe tener 17 caracteres'
 
   function generar(lista: Documento[]) {
     const malos = lista.filter(x => faltantes(d!, x).length)
     if (malos.length) return toast(`Complete los datos de: ${malos.map(x => x.titulo).join(', ')}`, 'error')
-    if (Object.keys(errores).length) return toast('Corrija los datos marcados en rojo', 'error')
+    if (Object.keys(errores).length) return toast(`Corrija antes de generar: ${secciones.flatMap(s => s.campos).filter(f => errores[f.k]).map(f => f.l).join(', ')}`, 'error')
     setD({ ...d!, _generado: new Date().toISOString(), _docs: String(lista.length) })
     const cl = o.clientes
     if (cl && (!cl.identificacion || !cl.email)) supabase.from('clientes').update({ identificacion: cl.identificacion || d!.cedula, email: cl.email || d!.email }).eq('id', cl.id).then(() => {})
@@ -157,10 +161,12 @@ export default function Expediente() {
           {sec.campos.filter(f => f.tipo !== 'oculto').map(f => <div key={f.k} className={f.ancho === 2 ? 'sm:col-span-2 lg:col-span-3' : ''}>
             <label className="label flex items-center gap-1">{f.l}{f.req && <span className="text-red-600"> *</span>}{fuentes[f.k] && String(d[f.k] ?? '').trim() && <span className="ml-auto rounded bg-emerald-50 px-1.5 text-[10px] font-normal text-emerald-700" title="Llenado automáticamente; puede corregirlo">⚡ {fuentes[f.k]}</span>}</label>
             {f.tipo === 'ubicacion' ? <Ubicacion v={d as Ubic} onChange={u => setVarios(u as Exp)} req />
+              : f.tipo === 'id' || f.tipo === 'cedula' ? <CampoIdentificacion id={`exp-${f.k}`} value={d[f.k] ?? ''} onChange={v => set(f.k, v)} soloCedula={f.tipo === 'cedula'} error={errores[f.k]}
+                  pasaporte={esPasaporte(d, f.k)} onPasaporte={p => f.k === 'cedula' ? set('factura_con', p ? 'PASAPORTE' : '') : set(`${f.k}_pas`, p ? 'SI' : '')} />
               : f.tipo === 'select' ? <select className="input" value={d[f.k] ?? ''} onChange={e => set(f.k, e.target.value)}><option value="">—</option>{f.op!.map(x => <option key={x}>{x}</option>)}</select>
               : f.tipo === 'area' ? <textarea className="input" rows={2} value={d[f.k] ?? ''} onChange={e => set(f.k, e.target.value)} />
               : <input className={`input ${errores[f.k] ? '!border-red-500' : ''}`} type={f.tipo === 'numero' ? 'number' : f.tipo === 'fecha' ? 'date' : 'text'} value={d[f.k] ?? ''} onChange={e => set(f.k, f.tipo ? e.target.value : e.target.value.toUpperCase())} />}
-            {errores[f.k] && <div className="mt-0.5 text-xs text-red-600">{errores[f.k]}</div>}
+            {errores[f.k] && f.tipo !== 'id' && f.tipo !== 'cedula' && <div className="mt-0.5 text-xs text-red-600">{errores[f.k]}</div>}
           </div>)}
         </div>
         {sec.id === 'venta' && <div className="mt-4 grid gap-2 rounded-lg bg-gray-50 p-3 text-sm sm:grid-cols-4">
