@@ -208,6 +208,9 @@ function registrarSolicitud(p: Row): string {
   guardar(); return o.id
 }
 
+const fotosDemo: Record<string, string> = {}
+const aDataUrl = (f: Blob) => new Promise<string>((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => ko(r.error); r.readAsDataURL(f) })
+
 export const mockSupabase = {
   from: (t: string) => new Query(t),
   rpc: (fn: string, args: Row) => ({
@@ -221,6 +224,13 @@ export const mockSupabase = {
       })
     },
   }),
+  functions: {
+    invoke: async (fn: string, { body }: { body: { ruc?: string } }) => {
+      await new Promise(r => setTimeout(r, 500))
+      if (fn !== 'consultar-ruc') return { data: null, error: { message: 'Función no disponible en demo' } }
+      return { data: body.ruc === '1792472040001' ? { estado: 'ok', datos: { razonSocial: 'IBAMOTORS CIA. LTDA.', nombreComercial: '', estadoContribuyente: 'ACTIVO', provincia: 'PICHINCHA', canton: 'QUITO', actividadEconomica: 'VENTA DE VEHÍCULOS (EJEMPLO)' } } : { estado: 'no_consta' }, error: null }
+    },
+  },
   auth: {
     getSession: async () => ({ data: { session: sesion() } }),
     onAuthStateChange: (cb: (e: string, s: unknown) => void) => { listeners.push(cb); return { data: { subscription: { unsubscribe: () => { const i = listeners.indexOf(cb); if (i >= 0) listeners.splice(i, 1) } } } } },
@@ -245,8 +255,9 @@ export const mockSupabase = {
   },
   storage: {
     from: () => ({
-      upload: async () => ({ error: { message: 'La carga de fotos se activa al conectar la base de datos' } }),
-      getPublicUrl: () => ({ data: { publicUrl: '' } }),
+      upload: async (ruta: string, f: Blob) => { fotosDemo[ruta] = `${await aDataUrl(f)}#/${ruta}`; return { error: null } },
+      getPublicUrl: (ruta: string) => ({ data: { publicUrl: fotosDemo[ruta] ?? '' } }),
+      remove: async (rutas: string[]) => { rutas.forEach(r => delete fotosDemo[r]); return { error: null } },
     }),
   },
 }

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { lazy, Suspense, useState, type FormEvent } from 'react'
 import { supabase, DEMO } from '../../lib/supabase'
 import { useQuery, VEH_SELECT, PARAMS_DEFECTO } from '../../lib/data'
 import type { Marca, Modelo, Parametros, Perfil, Rol, Sucursal, Vehiculo } from '../../lib/types'
@@ -7,9 +7,12 @@ import { Cargando, Modal, useToast } from '../../components/ui'
 import { usd, nombreVehiculo, fechaHora, errMsg } from '../../lib/format'
 import { useAuth } from '../../lib/auth'
 import { generarClave, hashClave } from '../../lib/claves'
+import PreciosExcel from '../../components/PreciosExcel'
 import { MATRIZ, NIVEL, PERFILES, ROL_NOMBRE, ROLES_STAFF, type ColRol } from '../../lib/permisos'
 
-const TABS = ['Usuarios', 'Perfiles y permisos', 'Inventario', 'Marcas y modelos', 'Sucursales', 'Promociones', 'Accesorios', 'Parámetros', 'Integraciones', 'Auditoría'] as const
+const ImportarCatalogo = lazy(() => import('./ImportarCatalogo'))
+
+const TABS = ['Usuarios', 'Perfiles y permisos', 'Inventario', 'Importar catálogo PDF', 'Marcas y modelos', 'Sucursales', 'Promociones', 'Accesorios', 'Parámetros', 'Integraciones', 'Auditoría'] as const
 
 export default function Admin() {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Usuarios')
@@ -17,7 +20,8 @@ export default function Admin() {
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Administración</h1>
       <div className="flex gap-1 overflow-x-auto border-b">{TABS.map(t => <button key={t} onClick={() => setTab(t)} className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm ${tab === t ? 'border-navy font-semibold text-navy' : 'border-transparent text-gray-500'}`}>{t}</button>)}</div>
-      {tab === 'Inventario' && <Inventario />}
+      {tab === 'Inventario' && <Inventario alImportar={() => setTab('Importar catálogo PDF')} />}
+      {tab === 'Importar catálogo PDF' && <Suspense fallback={<Cargando />}><ImportarCatalogo /></Suspense>}
       {tab === 'Marcas y modelos' && <MarcasModelos />}
       {tab === 'Sucursales' && <Sucursales />}
       {tab === 'Usuarios' && <Usuarios />}
@@ -40,7 +44,7 @@ function useGuardar() {
   }
 }
 
-function Inventario() {
+function Inventario({ alImportar }: { alImportar: () => void }) {
   const q = useQuery<Vehiculo[]>(() => supabase.from('vehiculos').select(VEH_SELECT).order('created_at', { ascending: false }))
   const modelos = useQuery<Modelo[]>(() => supabase.from('modelos').select('*, marcas(*)').order('nombre')).data ?? []
   const sucs = useQuery<Sucursal[]>(() => supabase.from('sucursales').select('*')).data ?? []
@@ -64,6 +68,7 @@ function Inventario() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!ed?.modelo_id || !ed.version || !ed.anio || ed.precio == null) return toast('Modelo, versión, año y precio son obligatorios', 'error')
+    if (ed.publicado && !(Number(ed.precio) > 0)) return toast('Para publicar el vehículo ingrese un precio mayor a cero', 'error')
     const { modelos: _m, sucursales: _s, id, ...datos } = ed as Vehiculo
     void _m; void _s
     const row = { ...datos, beneficios: (datos.beneficios ?? []).filter(Boolean), precio_promocion: datos.precio_promocion || null, sucursal_id: datos.sucursal_id || null, updated_at: new Date().toISOString() }
@@ -74,12 +79,12 @@ function Inventario() {
   const s = (k: keyof Vehiculo) => (e: { target: { value: string } }) => setEd({ ...ed, [k]: e.target.value })
   return (
     <div className="space-y-3">
-      <div className="flex justify-between"><p className="text-sm text-gray-500">{q.data?.length ?? 0} vehículos. Los marcados EJEMPLO son de demostración.</p><button className="btn-primary" onClick={() => setEd({ anio: new Date().getFullYear(), condicion: 'nuevo', disponibilidad: 'disponible', stock: 1, publicado: true, imagenes: [], beneficios: [], ficha_tecnica: {} })}>+ Vehículo</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-gray-500">{q.data?.length ?? 0} vehículos. Los marcados EJEMPLO son de demostración.</p><div className="flex flex-wrap gap-2"><button className="btn-outline" onClick={alImportar}>Importar catálogo PDF</button><PreciosExcel vehiculos={q.data ?? []} alGuardar={q.recargar} /><button className="btn-primary" onClick={() => setEd({ anio: new Date().getFullYear(), condicion: 'nuevo', disponibilidad: 'disponible', stock: 1, publicado: true, imagenes: [], beneficios: [], ficha_tecnica: {} })}>+ Vehículo</button></div></div>
       {q.cargando ? <Cargando /> : <div className="card overflow-x-auto"><table className="w-full min-w-[800px]">
         <thead className="bg-gray-50"><tr><th className="th">Vehículo</th><th className="th">Precio</th><th className="th">Disponibilidad</th><th className="th">Stock</th><th className="th">Sucursal</th><th className="th">Publicado</th><th className="th" /></tr></thead>
         <tbody>{q.data?.map(v => <tr key={v.id}>
           <td className="td">{nombreVehiculo(v)} {v.es_ejemplo && <span className="badge bg-yellow-200">EJEMPLO</span>} {v.destacado && <span className="badge bg-navy text-white">Destacado</span>}</td>
-          <td className="td">{usd(v.precio)}{v.precio_promocion && <div className="text-xs text-navy">Promo {usd(v.precio_promocion)}</div>}</td>
+          <td className="td">{Number(v.precio) > 0 ? usd(v.precio) : <span className="badge bg-amber-100 text-amber-800">Precio pendiente</span>}{v.precio_promocion && <div className="text-xs text-navy">Promo {usd(v.precio_promocion)}</div>}</td>
           <td className="td"><span className={`badge ${DISPONIBILIDAD[v.disponibilidad].color}`}>{DISPONIBILIDAD[v.disponibilidad].nombre}</span></td>
           <td className="td">{v.stock}</td><td className="td text-xs">{v.sucursales?.nombre ?? '—'}</td><td className="td">{v.publicado ? 'Sí' : 'No'}</td>
           <td className="td"><div className="flex gap-1"><button className="btn-outline !px-2 !py-1 text-xs" onClick={() => setEd(v)}>Editar</button><button className="btn-outline !px-2 !py-1 text-xs text-red-600" onClick={() => confirm('¿Eliminar vehículo?') && guardar(supabase.from('vehiculos').delete().eq('id', v.id), 'Eliminado', q.recargar)}>Eliminar</button></div></td>

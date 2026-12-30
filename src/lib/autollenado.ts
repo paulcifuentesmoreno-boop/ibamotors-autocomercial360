@@ -1,6 +1,6 @@
 import type { Cotizacion, Oportunidad, Perfil } from './types'
 import { CAMPOS_UBIC, ubicarPorNombre } from './dpa'
-import { SECCIONES, type Exp } from './expediente'
+import { SECCIONES, esPasaporte, type Exp } from './expediente'
 
 /** Origen de cada dato llenado automáticamente (se muestra junto al campo). */
 export type Fuentes = Record<string, string>
@@ -41,7 +41,7 @@ export function datosConocidos(o: Oportunidad, cot: Cotizacion | undefined, perf
     const id = c.identificacion ?? ''
     put('Cliente', {
       cedula: id, nombres: up(c.nombres), apellidos: up(c.apellidos), email: c.email, celular: c.telefono,
-      tipo_persona: id.length === 13 && Number(id[2]) >= 6 ? 'JURIDICA' : id ? 'NATURAL' : '', factura_con: id.length === 13 ? 'RUC' : id.length === 10 ? 'CÉDULA' : '',
+      tipo_persona: id.length === 13 && Number(id[2]) >= 6 ? 'JURIDICA' : id ? 'NATURAL' : '', factura_con: /[a-z]/i.test(id) ? 'PASAPORTE' : id.length === 13 ? 'RUC' : id.length === 10 ? 'CÉDULA' : '',
       ...(c.parroquia_cod ? Object.fromEntries(CAMPOS_UBIC.map(k => [k, c[k]])) : ubicarPorNombre(c.ciudad)), forma_pago: c.forma_pago === 'credito' ? 'CREDITO' : c.forma_pago === 'contado' ? 'CONTADO' : '',
       canal: { web: 'WEB', showroom: 'SHOWROOM', referido: 'REFERIDO', redes: 'REDES SOCIALES', whatsapp: 'WHATSAPP' }[c.origen ?? ''] ?? '',
     })
@@ -61,6 +61,14 @@ export function datosConocidos(o: Oportunidad, cot: Cotizacion | undefined, perf
   return { datos, fuentes }
 }
 
+/** Datos que salen de otro campo: al corregir ese campo se vuelven a calcular, salvo que el asesor los haya escrito. */
+const DEPENDEN: Record<string, string[]> = { cedula: ['factura_con', 'tipo_persona', 'chofer_ci'], factura_con: ['chofer_ci'], tipo_persona: ['chofer_ci'], rl_cedula: ['chofer_ci'], rl_cedula_pas: ['chofer_ci'], nombres: ['chofer'], apellidos: ['chofer'] }
+export function soltarDerivados(d: Exp, fuentes: Fuentes, k: string): Exp {
+  const x = { ...d }
+  for (const y of DEPENDEN[k] ?? []) if (fuentes[y] && !(y === 'factura_con' && d[y] === 'PASAPORTE')) { delete x[y]; if (y === 'chofer_ci') delete x.chofer_ci_pas }
+  return x
+}
+
 /** Reglas que completan campos a partir de otros (se aplican cada vez que algo cambia). */
 export function derivar(d: Exp): { datos: Exp; fuentes: Fuentes } {
   const x: Exp = {}, f: Fuentes = {}
@@ -74,7 +82,8 @@ export function derivar(d: Exp): { datos: Exp; fuentes: Fuentes } {
   if (d.n_factura) si('fecha_factura', hoyISO())
   si('destino', d.canton ?? '')
   si('chofer', `${d.nombres ?? ''} ${d.apellidos ?? ''}`.trim(), 'Cliente')
-  si('chofer_ci', d.tipo_persona === 'JURIDICA' ? (d.rl_cedula ?? '') : id, 'Cliente')
+  const ch = d.tipo_persona === 'JURIDICA' ? 'rl_cedula' : 'cedula'
+  if (!d.chofer_ci && d[ch]) { si('chofer_ci_pas', esPasaporte(d, ch) ? 'SI' : ''); si('chofer_ci', !esPasaporte(d, ch) && d[ch].length === 13 ? d[ch].slice(0, 10) : d[ch], 'Cliente') }
   si('r1_ciudad', d.r1_nombre ? (d.canton ?? '') : '')
   si('r2_ciudad', d.r2_nombre ? (d.canton ?? '') : '')
   return { datos: x, fuentes: f }

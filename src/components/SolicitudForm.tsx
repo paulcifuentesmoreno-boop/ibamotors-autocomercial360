@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { supabase, supabaseConfigurado } from '../lib/supabase'
-import { validarEmail, validarIdentificacion, validarTelefono } from '../lib/validate'
+import CampoIdentificacion from './CampoIdentificacion'
+import { errorId, validarEmail, validarTelefono } from '../lib/validate'
 import { errMsg } from '../lib/format'
 import { useToast } from './ui'
 
@@ -17,6 +18,7 @@ export function SolicitudForm({ tipo, vehiculoId, onListo, extra }: { tipo: Tipo
   const [datos, setDatos] = useState(false)
   const [mkt, setMkt] = useState(false)
   const [err, setErr] = useState<Record<string, string>>({})
+  const [pas, setPas] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [ok, setOk] = useState(false)
   const conFecha = tipo === 'prueba_manejo' || tipo === 'visita'
@@ -28,7 +30,8 @@ export function SolicitudForm({ tipo, vehiculoId, onListo, extra }: { tipo: Tipo
     if (f.apellidos.trim().length < 2) e.apellidos = 'Ingrese sus apellidos'
     if (!validarTelefono(f.telefono)) e.telefono = 'Teléfono no válido (ej. 0991234567)'
     if (f.email && !validarEmail(f.email)) e.email = 'Correo no válido'
-    if (f.identificacion && !validarIdentificacion(f.identificacion)) e.identificacion = 'Cédula, RUC o pasaporte no válido'
+    const malId = errorId(f.identificacion, { pasaporte: pas })
+    if (malId) e.identificacion = malId
     if ((tipo === 'credito' || tipo === 'cotizacion') && !f.identificacion) e.identificacion = 'Requerido para esta solicitud'
     if (conFecha) {
       if (!f.fecha) e.fecha = 'Seleccione una fecha'
@@ -70,7 +73,7 @@ export function SolicitudForm({ tipo, vehiculoId, onListo, extra }: { tipo: Tipo
     <form onSubmit={enviar} className="grid grid-cols-1 gap-3 sm:grid-cols-2" noValidate>
       <div><label className="label">Nombres *</label><input className="input" value={f.nombres} onChange={set('nombres')} /><E k="nombres" /></div>
       <div><label className="label">Apellidos *</label><input className="input" value={f.apellidos} onChange={set('apellidos')} /><E k="apellidos" /></div>
-      <div><label className="label">Cédula / RUC / Pasaporte{tipo === 'credito' || tipo === 'cotizacion' ? ' *' : ''}</label><input className="input" value={f.identificacion} onChange={set('identificacion')} /><E k="identificacion" /></div>
+      <div><label className="label" htmlFor="sol-id">Cédula / RUC / Pasaporte{tipo === 'credito' || tipo === 'cotizacion' ? ' *' : ''}</label><CampoIdentificacion id="sol-id" value={f.identificacion} onChange={v => { setF({ ...f, identificacion: v }); setErr({ ...err, identificacion: '' }) }} pasaporte={pas} onPasaporte={setPas} error={err.identificacion} /></div>
       <div><label className="label">Teléfono *</label><input className="input" inputMode="tel" value={f.telefono} onChange={set('telefono')} placeholder="0991234567" /><E k="telefono" /></div>
       <div><label className="label">Correo electrónico</label><input className="input" type="email" value={f.email} onChange={set('email')} /><E k="email" /></div>
       <div><label className="label">Ciudad</label><input className="input" value={f.ciudad} onChange={set('ciudad')} /></div>

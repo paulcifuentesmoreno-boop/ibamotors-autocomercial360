@@ -10,6 +10,8 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-artefacto
+dist-demo
 *.local
 
 # Editor directories and files
@@ -24,3 +26,6 @@ dist-ssr
 *.sw?
 
 .env
+
+# Copiado en cada build por scripts/copiar-ocr.mjs
+public/lector

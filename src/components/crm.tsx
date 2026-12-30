@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { mezclarDatos, type DatosId } from '../lib/consultaId'
 import { supabase } from '../lib/supabase'
 import { ETAPAS, MOTIVOS, type Etapa, type MotivoPerdida, type Oportunidad, type Perfil } from '../lib/types'
 import { errMsg } from '../lib/format'
 import { Modal, useToast } from './ui'
+import CampoIdentificacion from './CampoIdentificacion'
+import { errorId } from '../lib/validate'
 import Ubicacion from './Ubicacion'
-import { titulo, type Ubic } from '../lib/dpa'
+import { CAMPOS_UBIC, titulo, type Ubic } from '../lib/dpa'
 import { useQuery } from '../lib/data'
 
 export function EtapaBadge({ e }: { e: Etapa }) { const x = ETAPAS.find(y => y.id === e)!; return <span className={`badge ${x.color}`}>{x.nombre}</span> }
@@ -62,6 +65,17 @@ export function NuevoProspecto({ onOk }: { onOk: () => void }) {
   const toast = useToast()
   const [abierto, setAbierto] = useState(false)
   const [f, setF] = useState({ nombres: '', apellidos: '', identificacion: '', telefono: '', email: '', mensaje: '', origen: 'showroom' })
+  const [pas, setPas] = useState(false)
+  const auto = useRef<{ f: DatosId; u: Ubic }>({ f: {}, u: {} })
+  function llenar(d: DatosId | null) {
+    const propios: DatosId = d ? { nombres: d.nombres, apellidos: d.apellidos, telefono: d.telefono, email: d.email } : {}
+    const ubic: Ubic = d ? Object.fromEntries(CAMPOS_UBIC.map(k => [k, d[k] ?? ''])) : {}
+    const antes = auto.current
+    setF(x => mezclarDatos(x, propios, antes.f))
+    // La ubicación va en bloque: no se mezcla el cantón de una fuente con la parroquia de otra.
+    setU(x => { const base = mezclarDatos(x, null, antes.u); return Object.values(base).some(Boolean) ? base : { ...base, ...ubic } })
+    auto.current = { f: propios, u: ubic }
+  }
   const [u, setU] = useState<Ubic>({})
   const [ok, setOk] = useState(false)
   return (<>
@@ -70,13 +84,16 @@ export function NuevoProspecto({ onOk }: { onOk: () => void }) {
       <form className="grid gap-3 sm:grid-cols-2" onSubmit={async e => {
         e.preventDefault()
         if (!f.nombres || !f.telefono) return toast('Nombres y teléfono son obligatorios', 'error')
+        const malId = errorId(f.identificacion, { pasaporte: pas })
+        if (malId) return toast(`Cédula / RUC: ${malId}`, 'error')
         if (!ok) return toast('Confirme la autorización de tratamiento de datos', 'error')
         if (!u.parroquia_cod) return toast('Elija la parroquia del domicilio (busque por nombre)', 'error')
         const { error } = await supabase.rpc('registrar_solicitud', { p: { ...f, ...u, ciudad: titulo(u.canton ?? ''), tipo_solicitud: 'informacion', acepta_tratamiento_datos: true } })
         if (error) return toast(errMsg(error), 'error')
         toast('Prospecto registrado'); setAbierto(false); setU({}); onOk()
       }}>
-        {([['nombres', 'Nombres *'], ['apellidos', 'Apellidos'], ['telefono', 'Celular *'], ['email', 'Correo'], ['identificacion', 'Cédula / RUC']] as const).map(([k, l]) => <div key={k}><label className="label">{l}</label><input className="input" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} /></div>)}
+        {([['nombres', 'Nombres *'], ['apellidos', 'Apellidos'], ['telefono', 'Celular *'], ['email', 'Correo']] as const).map(([k, l]) => <div key={k}><label className="label">{l}</label><input className="input" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} /></div>)}
+        <div><label className="label" htmlFor="pro-id">Cédula / RUC</label><CampoIdentificacion id="pro-id" value={f.identificacion} onChange={v => setF(x => ({ ...x, identificacion: v }))} onDatos={llenar} pasaporte={pas} onPasaporte={setPas} /></div>
         <div><label className="label">Origen</label><select className="input" value={f.origen} onChange={e => setF({ ...f, origen: e.target.value })}>{['showroom', 'llamada', 'referido', 'redes', 'feria', 'web'].map(o => <option key={o}>{o}</option>)}</select></div>
         <div className="sm:col-span-2"><div className="mb-1 text-sm font-semibold">Ubicación del domicilio <span className="font-normal text-gray-500">(requerida para la UAFE)</span></div><Ubicacion v={u} onChange={setU} req /></div>
         <div className="sm:col-span-2"><label className="label">Nota</label><textarea className="input" rows={2} value={f.mensaje} onChange={e => setF({ ...f, mensaje: e.target.value })} /></div>

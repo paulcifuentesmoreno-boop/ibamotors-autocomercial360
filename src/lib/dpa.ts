@@ -41,5 +41,11 @@ export function ubicarPorNombre(canton?: string | null, parroquia?: string | nul
   const p = parroquiasDe(c).find(([, v]) => pn && norm(v).split(' (')[0] === pn.split(' (')[0]) ?? parroquiasDe(c).find(([x]) => esUrbana(x))
   return p ? desdeParroquia(p[0]) : { provincia: PROVINCIAS[c.slice(0, 2)], provincia_cod: c.slice(0, 2), canton: CANTONES_DPA[c], canton_cod: c }
 }
+/** Provincia y cantón con sus códigos. No supone la parroquia: esa la elige la persona. */
+export function ubicarProvinciaCanton(provincia: string, canton: string): Ubic {
+  const pr = Object.entries(PROVINCIAS).find(([, v]) => norm(v) === norm(provincia))?.[0]; if (!pr) return {}
+  const c = Object.entries(CANTONES_DPA).find(([k, v]) => k.startsWith(pr) && norm(v) === norm(canton))?.[0]
+  return { provincia: PROVINCIAS[pr], provincia_cod: pr, ...(c ? { canton: CANTONES_DPA[c], canton_cod: c } : {}) }
+}
 export const textoUbic = (u: Ubic) => [u.parroquia && `Parr. ${u.parroquia}${u.parroquia_cod ? ` (${u.parroquia_cod})` : ''}`, u.canton && `${u.canton}${u.canton_cod ? ` (${u.canton_cod})` : ''}`, u.provincia].filter(Boolean).join(', ')
 export const direccionCorta = (u: Ubic) => [u.calle_principal, u.numero_casa && `N.º ${u.numero_casa}`, u.calle_secundaria && `y ${u.calle_secundaria}`, u.sector && `sector ${u.sector}`].filter(Boolean).join(' ')
