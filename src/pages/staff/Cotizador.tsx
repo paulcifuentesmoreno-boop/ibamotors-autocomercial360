@@ -4,8 +4,9 @@ import { supabase } from '../../lib/supabase'
 import { useParametros, useQuery, VEH_SELECT } from '../../lib/data'
 import type { Cliente, Cotizacion, Vehiculo } from '../../lib/types'
 import { cuotaMensual } from '../../lib/finance'
-import { usd, usd2, nombreVehiculo, errMsg } from '../../lib/format'
+import { usd, usd2, errMsg } from '../../lib/format'
 import { useToast } from '../../components/ui'
+import BuscarVehiculo from '../../components/BuscarVehiculo'
 import { useAuth } from '../../lib/auth'
 import { cotizacionPDF } from '../../lib/pdf'
 import { entregarPDF } from '../../components/PdfVisor'
@@ -85,7 +86,7 @@ export default function Cotizador() {
         <div className="card space-y-4 p-5 lg:col-span-2">
           <div className="grid gap-3 sm:grid-cols-2">
             <div><label className="label">Cliente *</label><select className="input" value={cliente} onChange={e => setCliente(e.target.value)}><option value="">Seleccione…</option>{cls.data?.map(c => <option key={c.id} value={c.id}>{c.nombres} {c.apellidos} · {c.telefono}</option>)}</select></div>
-            <div><label className="label">Vehículo y versión *</label><select className="input" value={vid} onChange={e => { setVid(e.target.value); setPrecio('') }}><option value="">Seleccione…</option>{vs.data?.map(x => <option key={x.id} value={x.id}>{nombreVehiculo(x)} · {usd(x.precio_promocion ?? x.precio)}{x.es_ejemplo ? ' (EJEMPLO)' : ''}</option>)}</select></div>
+            <div><label className="label" htmlFor="cot-vehiculo">Vehículo y versión *</label><BuscarVehiculo id="cot-vehiculo" vehiculos={vs.data ?? []} value={vid} onChange={x => { setVid(x); setPrecio('') }} /></div>
             <div><label className="label">Precio (USD)</label><input className="input" type="number" value={precio === '' ? base : precio} onChange={num(setPrecio)} /></div>
             <div><label className="label">Seguro primer año (USD)</label><input className="input" type="number" placeholder={String(Math.round(base * p.seguro_anual_pct / 100))} value={seguro} onChange={num(setSeguro)} /></div>
             <div><label className="label">Gastos adicionales (USD)</label><input className="input" type="number" placeholder={String(p.gastos_matricula)} value={gastos} onChange={num(setGastos)} /></div>
