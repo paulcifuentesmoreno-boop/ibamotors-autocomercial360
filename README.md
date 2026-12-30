@@ -56,3 +56,7 @@ export default tseslint.config({
 ## Importar catálogo PDF
 
 Administración → Importar catálogo PDF. Todo se procesa en el navegador, sin IA ni servicios externos: `src/lib/catalogo/leerPdf.ts` extrae texto, fotos y aplica OCR (Tesseract) si el texto viene dibujado; `src/lib/catalogo/interpretar.ts` lo convierte en campos con reglas. `scripts/copiar-ocr.mjs` copia el lector a `public/lector` antes de cada build. Los precios y el stock se cargan por Excel desde Inventario.
+
+## Consulta de RUC (opcional)
+Al escribir una cédula o RUC en el CRM se buscan los datos primero entre los clientes registrados y, si es un RUC, en el catastro del SRI mediante la función `supabase/functions/consultar-ruc`, que usa [Tribufy](https://tribufy.cloud/api-catastro).
+Para activarla: desplegar la función (`supabase functions deploy consultar-ruc`) y guardar la clave como secreto `TRIBUFY_API_KEY` en Supabase → Edge Functions → Secrets. Sin la clave, solo busca en el CRM.

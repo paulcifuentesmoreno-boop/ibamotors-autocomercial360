@@ -118,7 +118,7 @@ function EditarCliente({ c, abierto, onClose, onOk }: { c: Cliente; abierto: boo
       if (error) return toast(errMsg(error), 'error'); toast('Cliente actualizado'); onClose(); onOk()
     }}>
       {campos.map(([k, l]) => <div key={k}><label className="label">{l}</label><input className="input" value={String(f[k] ?? '')} onChange={e => setF({ ...f, [k]: e.target.value })} /></div>)}
-      <div><label className="label" htmlFor="cli-id">Cédula / RUC</label><CampoIdentificacion id="cli-id" value={f.identificacion ?? ''} onChange={v => setF({ ...f, identificacion: v })} pasaporte={pas} onPasaporte={setPas} /></div>
+      <div><label className="label" htmlFor="cli-id">Cédula / RUC</label><CampoIdentificacion id="cli-id" value={f.identificacion ?? ''} onChange={v => setF({ ...f, identificacion: v })} clienteId={c.id} pasaporte={pas} onPasaporte={setPas} /></div>
       <div><label className="label">Forma de pago</label><select className="input" value={f.forma_pago ?? ''} onChange={e => setF({ ...f, forma_pago: e.target.value })}><option value="">—</option><option value="contado">Contado</option><option value="credito">Crédito</option></select></div>
       <div className="sm:col-span-2"><div className="mb-1 text-sm font-semibold">Ubicación del domicilio</div><Ubicacion v={f as Ubic} onChange={u => setF({ ...f, ...u })} req /></div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.acepta_marketing} onChange={e => setF({ ...f, acepta_marketing: e.target.checked })} />Acepta campañas</label>

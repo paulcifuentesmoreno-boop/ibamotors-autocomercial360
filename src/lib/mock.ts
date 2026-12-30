@@ -224,6 +224,13 @@ export const mockSupabase = {
       })
     },
   }),
+  functions: {
+    invoke: async (fn: string, { body }: { body: { ruc?: string } }) => {
+      await new Promise(r => setTimeout(r, 500))
+      if (fn !== 'consultar-ruc') return { data: null, error: { message: 'Función no disponible en demo' } }
+      return { data: body.ruc === '1792472040001' ? { estado: 'ok', datos: { razonSocial: 'IBAMOTORS CIA. LTDA.', nombreComercial: '', estadoContribuyente: 'ACTIVO', provincia: 'PICHINCHA', canton: 'QUITO', actividadEconomica: 'VENTA DE VEHÍCULOS (EJEMPLO)' } } : { estado: 'no_consta' }, error: null }
+    },
+  },
   auth: {
     getSession: async () => ({ data: { session: sesion() } }),
     onAuthStateChange: (cb: (e: string, s: unknown) => void) => { listeners.push(cb); return { data: { subscription: { unsubscribe: () => { const i = listeners.indexOf(cb); if (i >= 0) listeners.splice(i, 1) } } } } },
